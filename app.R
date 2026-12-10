@@ -28,8 +28,7 @@ ui <- page_navbar(
             p(strong("Fuente Esperanza de Vida:"), "BDLPA, Base de Datos Longitudinal de Población de Andalucía (Estadísticas Longitudinales de Supervivencia y Longevidad, cohorte censal 2011, seguimiento hasta 2023). Instituto de Estadística y Cartografía de Andalucía (IECA) y Universidad de Granada."),
             p(strong("Cartografía:"), "Shapefiles por año (INE)."),
             hr(),
-            p(strong("Autores:"), "Gustavo Rivas Gervilla, Paloma Massó Guijarro, Maja Nikšić, Mario Rivera Izquierdo, Miguel Ángel Montero Alonso y Juan Manuel Melchor Rodríguez."),
-            p(strong("Creador:"), "Miguel Ángel Luque-Fernández", tags$a(href="https://migariane.github.io", target="_blank", "migariane.github.io")),
+            p(strong("Autores:"), "Gustavo Rivas Gervilla, Paloma Massó Guijarro, Maja Nikšić, Mario Rivera Izquierdo, Miguel Ángel Montero Alonso, Juan Manuel Melchor Rodríguez y Miguel Ángel Luque-Fernández.", tags$a(href="https://migariane.github.io", target="_blank", "migariane.github.io")),
             hr(),
             div(style="text-align: center;", tags$img(src="logo_ugr.png", height="50px", style="margin-bottom: 10px;")),
             p(style="font-size: 0.85em; color: #5d6d7e;", strong("Financiación:"), "Plan Propio de Investigación y Transferencia de la Universidad de Granada. 2025. Programa 21. Programa de estimulación a la investigación.")
@@ -61,21 +60,25 @@ ui <- page_navbar(
                   showcase = bsicons::bs_icon("arrow-left-right"), theme = "warning")
       ),
 
+      div(class = "narrative-card",
+        div(class = "narrative-title",
+          tags$span(class = "narrative-icon", bsicons::bs_icon("chat-quote")),
+          "Contexto social"
+        ),
+        div(class = "narrative-text", textOutput("narrativa"))
+      ),
+
       card(
-        full_screen = TRUE, style = "margin-top: 0;",
-        card_body(
-          leafletOutput("map", height = "72vh"),
-          div(class = "narrative-card", style = "margin-top: 8px; padding: 8px 12px; font-size: 0.85em;",
-            div(class = "narrative-title", style = "font-weight: 600; color: #1a5276; margin-bottom: 4px;",
-              tags$span(bsicons::bs_icon("chat-quote")), " Contexto social"
-            ),
-            div(class = "narrative-text", textOutput("narrativa"))
-          )
-        )
+        full_screen = TRUE,
+        card_header(
+          class = "d-flex justify-content-between align-items-center",
+          div(strong("Mapa por sección censal"), textOutput("map_title", inline = TRUE))
+        ),
+        card_body(leafletOutput("map", height = "550px"))
       ),
 
       div(class = "app-footer",
-        HTML("Fuente: INE &middot; Atlas de Distribución de Renta de los Hogares &middot; BDLPA (IECA-UGR) &middot; Secciones censales 2015-2022 <br> Creado por Miguel Ángel Luque-Fernández. Autores: Gustavo Rivas Gervilla, Paloma Massó Guijarro, Maja Nikšić, Mario Rivera Izquierdo, Miguel Ángel Montero Alonso y Juan Manuel Melchor Rodríguez.")
+        HTML("Fuente: INE &middot; Atlas de Distribución de Renta de los Hogares &middot; BDLPA (IECA-UGR) &middot; Secciones censales 2015-2022 <br> Autores: Gustavo Rivas Gervilla, Paloma Massó Guijarro, Maja Nikšić, Mario Rivera Izquierdo, Miguel Ángel Montero Alonso, Juan Manuel Melchor Rodríguez y Miguel Ángel Luque-Fernández")
       )
     )
   ),
@@ -300,8 +303,7 @@ ui <- page_navbar(
 
       h2("Autoría y Financiación"),
       div(class = "definition-card",
-        p(strong("Autores:"), " Gustavo Rivas Gervilla, Paloma Massó Guijarro, Maja Nikšić, Mario Rivera Izquierdo, Miguel Ángel Montero Alonso y Juan Manuel Melchor Rodríguez."),
-        p(strong("Creador:"), " Miguel Ángel Luque-Fernández.", tags$a(href="https://migariane.github.io", target="_blank", "migariane.github.io")),
+        p(strong("Autores:"), " Gustavo Rivas Gervilla, Paloma Massó Guijarro, Maja Nikšić, Mario Rivera Izquierdo, Miguel Ángel Montero Alonso, Juan Manuel Melchor Rodríguez y Miguel Ángel Luque-Fernández.", tags$a(href="https://migariane.github.io", target="_blank", "migariane.github.io")),
         hr(),
         div(style="margin-bottom: 15px;", tags$img(src="logo_ugr.png", height="60px")),
         p(strong("Agradecimientos / Financiación:"), "Plan Propio de Investigación y Transferencia de la Universidad de Granada. 2025. Programa 21. Programa de estimulación a la investigación.")
@@ -333,33 +335,41 @@ server <- function(input, output, session) {
     "EV_Media" = "EV Media"
   )
 
-  # Map loading
+  # Debounce slider to avoid excessive reactivity
+  year_debounced <- reactive(input$year) %>% debounce(500)
+
+  # Cache year-filtered data once (biggest dataset)
+  datos_por_año <- reactive({
+    req(year_debounced())
+    datos %>% filter(año == year_debounced())
+  })
+
+  # Map loading with optimized filtering
   mapa_shp <- reactive({
-    req(input$prov, input$year)
-    archivo <- paste0("SHP_opt/seccionado_", input$year, ".rds")
+    req(input$prov, year_debounced())
+    archivo <- paste0("SHP_opt/seccionado_", year_debounced(), ".rds")
     if (!file.exists(archivo)) return(NULL)
 
-    m <- readRDS(archivo)
-    if (input$prov == "Toda Andalucía") {
-      m
-    } else {
-      cod <- datos %>% filter(Provincia == input$prov) %>% slice(1) %>% pull(id) %>% substr(1, 2)
-      m %>% filter(CPRO == cod)
-    }
+    tryCatch({
+      m <- readRDS(archivo)
+      if (input$prov == "Toda Andalucía") m
+      else {
+        cod <- provincia_codes %>% filter(Provincia == input$prov) %>% pull(codigo)
+        m %>% filter(CPRO == cod)
+      }
+    }, error = function(e) NULL)
   })
 
   mapa_final <- reactive({
     req(mapa_shp())
-    left_join(mapa_shp(), datos %>% filter(año == input$year), by = c("CUSEC" = "id"))
+    left_join(mapa_shp(), datos_por_año(), by = c("CUSEC" = "id"))
   })
 
   datos_filtrados <- reactive({
-    req(input$prov, input$year)
-    if (input$prov == "Toda Andalucía") {
-      datos %>% filter(año == input$year)
-    } else {
-      datos %>% filter(Provincia == input$prov, año == input$year)
-    }
+    req(input$prov, year_debounced())
+    df <- datos_por_año()
+    if (input$prov == "Toda Andalucía") df
+    else df %>% filter(Provincia == input$prov)
   })
 
   # Value boxes
@@ -402,51 +412,33 @@ server <- function(input, output, session) {
   # ── Series Temporales: datos agregados por provincia ──
   ts_data <- reactive({
     req(input$ts_prov)
-
     df <- if (input$ts_prov == "Toda Andalucía") datos else datos %>% filter(Provincia == input$ts_prov)
-    años_unicos <- sort(unique(df$año))
 
-    result_list <- lapply(años_unicos, function(ann) {
-      sub <- df %>% filter(año == ann)
-
-      # Medias de indicadores
-      medias <- c(
-        Renta_Mediana_UC = mean(sub$Renta_Mediana_UC, na.rm = TRUE),
-        edad_media = mean(sub$edad_media, na.rm = TRUE),
-        menor_18 = mean(sub$menor_18, na.rm = TRUE),
-        mayor_65 = mean(sub$mayor_65, na.rm = TRUE),
-        tam_hogar = mean(sub$tam_hogar, na.rm = TRUE),
-        hogares_uni = mean(sub$hogares_uni, na.rm = TRUE),
-        pob_esp = mean(sub$pob_esp, na.rm = TRUE),
-        pob_extranjera = mean(sub$pob_extranjera, na.rm = TRUE),
-        EV_Hombres = mean(sub$EV_Hombres, na.rm = TRUE),
-        EV_Mujeres = mean(sub$EV_Mujeres, na.rm = TRUE),
-        EV_Media = mean(sub$EV_Media, na.rm = TRUE)
-      )
-
-      # Brecha P90/P10
-      q1p <- quantile(sub$Renta_Mediana_UC, 0.1, na.rm = TRUE)
-      q9p <- quantile(sub$Renta_Mediana_UC, 0.9, na.rm = TRUE)
-      brecha_p90 <- if (is.na(q1p) || q1p == 0) NA_real_ else round(q9p / q1p, 2)
-
-      # Quintiles Q1 y Q5
-      q_renta <- ntile(sub$Renta_Mediana_UC, 5)
-      q1_renta_val <- mean(sub$Renta_Mediana_UC[q_renta == 1], na.rm = TRUE)
-      q5_renta_val <- mean(sub$Renta_Mediana_UC[q_renta == 5], na.rm = TRUE)
-
-      data.frame(
-        año = ann,
-        t(medias),
-        brecha_p90p10 = brecha_p90,
-        q1_renta = q1_renta_val,
-        q5_renta = q5_renta_val,
-        brecha_q1_q5 = round(q5_renta_val / q1_renta_val, 2),
-        stringsAsFactors = FALSE,
-        check.names = FALSE
-      )
-    })
-
-    do.call(rbind, result_list)
+    # Vectorized aggregation (faster than lapply loop)
+    df %>%
+      group_by(año) %>%
+      summarise(
+        Renta_Mediana_UC = mean(Renta_Mediana_UC, na.rm = TRUE),
+        edad_media = mean(edad_media, na.rm = TRUE),
+        menor_18 = mean(menor_18, na.rm = TRUE),
+        mayor_65 = mean(mayor_65, na.rm = TRUE),
+        tam_hogar = mean(tam_hogar, na.rm = TRUE),
+        hogares_uni = mean(hogares_uni, na.rm = TRUE),
+        pob_esp = mean(pob_esp, na.rm = TRUE),
+        pob_extranjera = mean(pob_extranjera, na.rm = TRUE),
+        EV_Hombres = mean(EV_Hombres, na.rm = TRUE),
+        EV_Mujeres = mean(EV_Mujeres, na.rm = TRUE),
+        EV_Media = mean(EV_Media, na.rm = TRUE),
+        brecha_p90p10 = {
+          q1 <- quantile(Renta_Mediana_UC, 0.1, na.rm = TRUE)
+          q9 <- quantile(Renta_Mediana_UC, 0.9, na.rm = TRUE)
+          if (is.na(q1) || q1 == 0) NA_real_ else round(q9 / q1, 2)
+        },
+        q1_renta = mean(Renta_Mediana_UC[ntile(Renta_Mediana_UC, 5) == 1], na.rm = TRUE),
+        q5_renta = mean(Renta_Mediana_UC[ntile(Renta_Mediana_UC, 5) == 5], na.rm = TRUE),
+        .groups = "drop"
+      ) %>%
+      mutate(brecha_q1_q5 = round(q5_renta / q1_renta, 2))
   })
 
   # ── Series Temporales: título ──
@@ -532,14 +524,22 @@ server <- function(input, output, session) {
     df <- renta_provincia
     prov_sel <- input$prov_rel
 
-    # Regresión: 8 provincias andaluzas
+    # Regresión: todos (10 provincias)
     lm_all <- lm(EV_Media ~ Renta_Media, data = df)
     r2_all <- summary(lm_all)$r.squared
     coefs_all <- coef(lm_all)
 
+    # Regresión: solo Andalucía (8 provincias, sin Ceuta ni Melilla)
+    df_and <- renta_provincia_and
+    lm_and <- lm(EV_Media ~ Renta_Media, data = df_and)
+    r2_and <- summary(lm_and)$r.squared
+    coefs_and <- coef(lm_and)
+
+    # Líneas de regresión
     x_all <- seq(min(df$Renta_Media, na.rm = TRUE),
                  max(df$Renta_Media, na.rm = TRUE), length.out = 100)
     y_all <- coefs_all[1] + coefs_all[2] * x_all
+    y_and <- coefs_and[1] + coefs_and[2] * x_all
 
     # Colores: resaltar provincia seleccionada
     df$color <- ifelse(df$Provincia == prov_sel, "#e74c3c", "#1a5276")
@@ -550,9 +550,16 @@ server <- function(input, output, session) {
       add_trace(
         x = ~x_all, y = ~y_all,
         type = "scatter", mode = "lines",
+        line = list(color = "rgba(231, 76, 60, 0.4)", width = 2, dash = "dash"),
+        name = paste0("10 prov. (R² = ", round(r2_all, 3), ")"),
+        hovertemplate = "10 provincias<extra></extra>"
+      ) %>%
+      add_trace(
+        x = ~x_all, y = ~y_and,
+        type = "scatter", mode = "lines",
         line = list(color = "rgba(26, 82, 118, 0.6)", width = 2, dash = "solid"),
-        name = paste0("8 prov. Andalucía (R² = ", round(r2_all, 3), ")"),
-        hovertemplate = "8 provincias andaluzas<extra></extra>"
+        name = paste0("8 prov. Andalucía (R² = ", round(r2_and, 3), ")"),
+        hovertemplate = "8 provincias (sin Ceuta/Melilla)<extra></extra>"
       ) %>%
       add_trace(
         data = df,
@@ -623,15 +630,27 @@ server <- function(input, output, session) {
   output$correlacion_text <- renderText({
     r_all  <- round(corr_all$estimate, 4)
     p_all  <- round(corr_all$p.value, 4)
+    r_and  <- round(corr_and$estimate, 4)
+    p_and  <- round(corr_and$p.value, 4)
     paste0(
-      "8 provincias andaluzas:\n",
+      "10 provincias (incl. Ceuta y Melilla):\n",
       "  r = ", r_all, "  R² = ", round(r_all^2, 4),
       "  P = ", p_all, "\n",
       "  → correlación ",
       ifelse(abs(r_all) > 0.8, "muy fuerte",
              ifelse(abs(r_all) > 0.6, "fuerte",
                     ifelse(abs(r_all) > 0.4, "moderada",
-                           ifelse(abs(r_all) > 0.2, "débil", "muy débil"))))
+                           ifelse(abs(r_all) > 0.2, "débil", "muy débil")))),
+      "\n\n",
+      "8 provincias andaluzas (sin Ceuta ni Melilla):\n",
+      "  r = ", r_and, "  R² = ", round(r_and^2, 4),
+      "  P = ", p_and, "\n",
+      "  → correlación ",
+      ifelse(abs(r_and) > 0.8, "muy fuerte",
+             ifelse(abs(r_and) > 0.6, "fuerte",
+                    ifelse(abs(r_and) > 0.4, "moderada",
+                           ifelse(abs(r_and) > 0.2, "débil", "muy débil")))),
+      "\n\nCeuta y Melilla son outliers de renta (economía fronteriza)\nque atenúan la asociación renta–EV."
     )
   })
 
@@ -758,38 +777,50 @@ server <- function(input, output, session) {
 
   # Map
   output$map <- renderLeaflet({
-    req(mapa_final(), input$ind)
-    res <- mapa_final()
-    val <- res[[input$ind]]
+    if (is.null(mapa_final()) || nrow(mapa_final()) == 0) {
+      leaflet() %>%
+        addProviderTiles(providers$CartoDB.Positron) %>%
+        addControl(
+          html = "<div style='background:white;padding:20px;border-radius:8px;text-align:center;'>
+                   <strong style='color:#c0392b;'>Mapa no disponible</strong><br/>
+                   <span style='font-size:0.9em;'>Los datos geográficos no se encuentran cargados.<br/>
+                   Por favor recarga la página.</span></div>",
+          position = "center"
+        )
+    } else {
+      req(input$ind)
+      res <- mapa_final()
+      val <- res[[input$ind]]
 
-    paleta <- get_palette(input$ind)
-    rev <- input$ind %in% c("mayor_65", "edad_media")
+      paleta <- get_palette(input$ind)
+      rev <- input$ind %in% c("mayor_65", "edad_media")
 
-    pal <- colorBin(paleta, domain = val, bins = 7, na.color = "#e0e0e0", reverse = rev)
-    ind_name <- names(indicadores_completos)[indicadores_completos == input$ind]
-    etiquetas <- build_tooltip(res, val, ind_name, input$ind)
+      pal <- colorBin(paleta, domain = val, bins = 7, na.color = "#e0e0e0", reverse = rev)
+      ind_name <- names(indicadores_completos)[indicadores_completos == input$ind]
+      etiquetas <- build_tooltip(res, val, ind_name, input$ind)
 
-    leaflet(res, options = leafletOptions(minZoom = 6, maxZoom = 14)) %>%
-      addProviderTiles(providers$CartoDB.PositronNoLabels) %>%
-      addProviderTiles(providers$CartoDB.PositronOnlyLabels,
-                       options = providerTileOptions(zIndex = 1000)) %>%
-      addPolygons(
-        fillColor = ~pal(val), color = "#c0c0c0", weight = 0.3,
-        fillOpacity = 0.88, opacity = 1, label = etiquetas,
-        labelOptions = labelOptions(
-          style = list("padding" = "8px 12px", "background-color" = "rgba(255,255,255,0.96)",
-                       "border" = "1px solid #ccc", "border-radius" = "8px",
-                       "box-shadow" = "0 3px 10px rgba(0,0,0,0.15)"),
-          textsize = "13px", direction = "auto"
-        ),
-        highlightOptions = highlightOptions(weight = 3, color = "#e67e22",
-                                            fillOpacity = 0.95, bringToFront = TRUE)
-      ) %>%
-      addLegend(
-        pal = pal, values = val, position = "bottomright", na.label = "Sin datos",
-        title = HTML(paste0("<strong>", ind_name, "</strong>")),
-        opacity = 1, labFormat = labelFormat(digits = 0, big.mark = ".", between = " – ")
-      )
+      leaflet(res) %>%
+        addProviderTiles(providers$CartoDB.PositronNoLabels) %>%
+        addProviderTiles(providers$CartoDB.PositronOnlyLabels,
+                         options = providerTileOptions(zIndex = 1000)) %>%
+        addPolygons(
+          fillColor = ~pal(val), color = "#ffffff", weight = 0.5,
+          fillOpacity = 0.85, opacity = 1, label = etiquetas,
+          labelOptions = labelOptions(
+            style = list("padding" = "8px 12px", "background-color" = "rgba(255,255,255,0.96)",
+                         "border" = "1px solid #ccc", "border-radius" = "8px",
+                         "box-shadow" = "0 3px 10px rgba(0,0,0,0.15)"),
+            textsize = "13px", direction = "auto"
+          ),
+          highlightOptions = highlightOptions(weight = 3, color = "#e67e22",
+                                              fillOpacity = 0.95, bringToFront = TRUE)
+        ) %>%
+        addLegend(
+          pal = pal, values = val, position = "bottomright", na.label = "Sin datos",
+          title = HTML(paste0("<strong>", ind_name, "</strong>")),
+          opacity = 1, labFormat = labelFormat(digits = 0, big.mark = ".", between = " – ")
+        )
+    }
   })
 
   # AI Chat (Ollama local o API en la nube)

@@ -21,6 +21,10 @@
 ##    - Ollama local-first: privacy guarantee (no data leaves the machine).
 ##      Only falls back to cloud APIs if Ollama is unavailable AND API
 ##      keys are set.
+##    - Sensitivity analysis (with/without Ceuta/Melilla): Ceuta and
+##      Melilla are autonomous cities with distinct economic structures
+##      (border trade, special tax regimes). Pre-computing both
+##      correlations avoids recomputation on every user interaction.
 ## =============================================================================
 
 library(shiny)
@@ -44,7 +48,7 @@ ai_packages_ok <- tryCatch({
 ## =========================================================================
 ##
 ##  Source: Atlas de Distribución de Renta de los Hogares (ADRH), INE
-##  Coverage: 8 Andalusian provinces
+##  Coverage: 10 territories (8 Andalusian provinces + Ceuta + Melilla)
 ##  Resolution: Census section (sección censal), ~6,000 sections × 8 years
 ##
 ##  Key variables:
@@ -58,10 +62,6 @@ ai_packages_ok <- tryCatch({
 ##    pob_esp          — % Spanish nationals
 
 load("datos_rentapop_long.RData")
-
-# Filter to the 8 Andalusian provinces (BDLPA scope).
-# Ceuta and Melilla are in the INE income atlas but not in the mortality data.
-datos <- datos %>% filter(Provincia %in% c("Almeria","Cadiz","Cordoba","Granada","Huelva","Jaen","Malaga","Sevilla"))
 
 # Census section IDs are 10-digit codes (CPRO+CMUN+CDIS+CSEC).
 # Some IDs may have lost leading zeros during CSV export; we pad them.
@@ -114,8 +114,16 @@ renta_provincia <- datos %>%
             EV_Media = mean(EV_Media, na.rm = TRUE),
             .groups = "drop")
 
-# ── Province-level correlation (8 Andalusian provinces) ──
+# ── Sensitivity: Andalusia only (8 provinces, excluding Ceuta/Melilla) ──
+# Ceuta and Melilla are autonomous cities with distinct economic structures
+# (cross-border trade, large public sector, special tax regimes). They act
+# as income outliers that weaken the aggregate income-EV correlation.
+# We pre-compute both versions for the app's sensitivity toggle.
+andalucia_solo <- c("Almeria","Cadiz","Cordoba","Granada","Huelva","Jaen","Malaga","Sevilla")
+renta_provincia_and <- renta_provincia %>% filter(Provincia %in% andalucia_solo)
+
 corr_all <- cor.test(renta_provincia$Renta_Media, renta_provincia$EV_Media)
+corr_and <- cor.test(renta_provincia_and$Renta_Media, renta_provincia_and$EV_Media)
 
 # ── Cause-elimination gains (pipeline output) ──
 ruta_ganancia <- if (file.exists("../Resultados/ganancia_esperanza_vida_por_causa.csv")) {
@@ -170,6 +178,18 @@ colores_causas <- c(
 # Province dropdown: "Toda Andalucía" first, then alphabetical
 provincias_disponibles <- c("Toda Andalucía", sort(unique(datos$Provincia)))
 
+# Pre-compute province codes (avoid lookup in reactive)
+provincia_codes <- tibble(
+  Provincia = unique(c(unique(datos$Provincia), "Toda Andalucía")),
+  codigo = ""
+)
+for (i in seq_len(nrow(provincia_codes))) {
+  prov <- provincia_codes$Provincia[i]
+  if (prov != "Toda Andalucía") {
+    provincia_codes$codigo[i] <- substr(datos$id[datos$Provincia == prov][1], 1, 2)
+  }
+}
+
 # Indicator selector: maps display name → data column name
 indicadores_completos <- c(
   "Renta Mediana (€)" = "Renta_Mediana_UC",
@@ -188,7 +208,7 @@ indicadores_completos <- c(
 )
 
 # INE province codes for shapefile filtering
-codigos_andalucia <- c("04", "11", "14", "18", "21", "23", "29", "41")
+codigos_andalucia <- c("04", "11", "14", "18", "21", "23", "29", "41", "51", "52")
 
 # ── AI backend detection ──
 # Ollama runs locally (privacy-preserving, no data leaves the machine).
