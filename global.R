@@ -70,6 +70,14 @@ if (length(year_col_idx) > 0) {
 # Some IDs may have lost leading zeros during CSV export; we pad them.
 datos$id <- str_pad(as.character(datos$id), width = 10, side = "left", pad = "0")
 
+# Clean up Spanish characters in Provincia column to avoid encoding issues
+datos$Provincia <- str_replace_all(datos$Provincia, "í", "i")
+datos$Provincia <- str_replace_all(datos$Provincia, "ía", "ia")
+datos$Provincia <- str_replace_all(datos$Provincia, "á", "a")
+datos$Provincia <- str_replace_all(datos$Provincia, "é", "e")
+datos$Provincia <- str_replace_all(datos$Provincia, "ó", "o")
+datos$Provincia <- str_replace_all(datos$Provincia, "ú", "u")
+
 # ── Derived variables ──
 
 # Income quintile: computed per-year because income distributions shift
@@ -178,17 +186,17 @@ colores_causas <- c(
   "Resto de causas" = "#7f8c8d"
 )
 
-# Province dropdown: "Toda Andalucía" first, then alphabetical
-provincias_disponibles <- c("Toda Andalucía", sort(unique(datos$Provincia)))
+# Province dropdown: "Toda Andalucia" first, then alphabetical
+provincias_disponibles <- c("Toda Andalucia", sort(unique(datos$Provincia)))
 
 # Pre-compute province codes (avoid lookup in reactive)
 provincia_codes <- tibble(
-  Provincia = unique(c(unique(datos$Provincia), "Toda Andalucía")),
+  Provincia = unique(c(unique(datos$Provincia), "Toda Andalucia")),
   codigo = ""
 )
 for (i in seq_len(nrow(provincia_codes))) {
   prov <- provincia_codes$Provincia[i]
-  if (prov != "Toda Andalucía") {
+  if (prov != "Toda Andalucia") {
     provincia_codes$codigo[i] <- substr(datos$id[datos$Provincia == prov][1], 1, 2)
   }
 }
@@ -329,7 +337,7 @@ generate_narrative <- function(df, prov, year, datos_all) {
 
   # Inequality: P90/P10 ratio within the selected area
   df_q <- datos_all[datos_all$anio == year, ]
-  if (prov != "Toda Andalucía") df_q <- df_q[df_q$Provincia == prov, ]
+  if (prov != "Toda Andalucia") df_q <- df_q[df_q$Provincia == prov, ]
   q1 <- quantile(df_q$Renta_Mediana_UC, 0.1, na.rm = TRUE)
   q9 <- quantile(df_q$Renta_Mediana_UC, 0.9, na.rm = TRUE)
   if (!is.na(q1) && q1 > 0) {
