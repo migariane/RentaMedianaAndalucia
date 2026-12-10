@@ -98,8 +98,10 @@ datos <- datos %>%
 ##  All EV values are at province level (not census section).
 
 # ── EV by province (wide format: one row per province) ──
-# Path auto-detection: local development (../Resultados/) vs server (/mnt/.../)
-ruta_ev <- if (file.exists("../Resultados/ev_por_provincia_ancho.csv")) {
+# Path auto-detection: shinyapps.io (current dir) → local dev (../Resultados/) → server (/mnt/.../)
+ruta_ev <- if (file.exists("ev_por_provincia_ancho.csv")) {
+  "ev_por_provincia_ancho.csv"
+} else if (file.exists("../Resultados/ev_por_provincia_ancho.csv")) {
   "../Resultados/ev_por_provincia_ancho.csv"
 } else if (file.exists("/mnt/user-data/outputs/ev_por_provincia_ancho.csv")) {
   "/mnt/user-data/outputs/ev_por_provincia_ancho.csv"
@@ -137,7 +139,9 @@ corr_all <- cor.test(renta_provincia$Renta_Media, renta_provincia$EV_Media)
 corr_and <- cor.test(renta_provincia_and$Renta_Media, renta_provincia_and$EV_Media)
 
 # ── Cause-elimination gains (pipeline output) ──
-ruta_ganancia <- if (file.exists("../Resultados/ganancia_esperanza_vida_por_causa.csv")) {
+ruta_ganancia <- if (file.exists("ganancia_esperanza_vida_por_causa.csv")) {
+  "ganancia_esperanza_vida_por_causa.csv"
+} else if (file.exists("../Resultados/ganancia_esperanza_vida_por_causa.csv")) {
   "../Resultados/ganancia_esperanza_vida_por_causa.csv"
 } else if (file.exists("/mnt/user-data/outputs/ganancia_esperanza_vida_por_causa.csv")) {
   "/mnt/user-data/outputs/ganancia_esperanza_vida_por_causa.csv"
@@ -147,14 +151,18 @@ ruta_ganancia <- if (file.exists("../Resultados/ganancia_esperanza_vida_por_caus
 ganancia_causas <- read.csv(ruta_ganancia, stringsAsFactors = FALSE)
 
 # ── Full life tables (for EV-by-age-band plots) ──
-ruta_tabla_h <- if (file.exists("../Resultados/tabla_vida_hombres.csv")) {
+ruta_tabla_h <- if (file.exists("tabla_vida_hombres.csv")) {
+  "tabla_vida_hombres.csv"
+} else if (file.exists("../Resultados/tabla_vida_hombres.csv")) {
   "../Resultados/tabla_vida_hombres.csv"
 } else if (file.exists("/mnt/user-data/outputs/tabla_vida_hombres.csv")) {
   "/mnt/user-data/outputs/tabla_vida_hombres.csv"
 } else {
   "tabla_vida_hombres.csv"
 }
-ruta_tabla_m <- if (file.exists("../Resultados/tabla_vida_mujeres.csv")) {
+ruta_tabla_m <- if (file.exists("tabla_vida_mujeres.csv")) {
+  "tabla_vida_mujeres.csv"
+} else if (file.exists("../Resultados/tabla_vida_mujeres.csv")) {
   "../Resultados/tabla_vida_mujeres.csv"
 } else if (file.exists("/mnt/user-data/outputs/tabla_vida_mujeres.csv")) {
   "/mnt/user-data/outputs/tabla_vida_mujeres.csv"
