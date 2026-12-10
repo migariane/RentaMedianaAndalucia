@@ -38,13 +38,6 @@ library(stringr)
 library(htmltools)
 library(plotly)
 
-# ── AI packages (optional: app runs without them) ──
-ai_packages_ok <- tryCatch({
-  library(querychat)
-  library(ellmer)
-  TRUE
-}, error = function(e) FALSE)
-
 ## =========================================================================
 ## 1. Income and demographic data (INE Atlas, 2015-2022)
 ## =========================================================================
@@ -65,9 +58,12 @@ ai_packages_ok <- tryCatch({
 
 load("datos_rentapop_long.RData")
 
-# Rename 'año' to 'anio' to avoid UTF-8 encoding issues on deployment servers
-if ("año" %in% names(datos)) {
-  datos <- datos %>% rename(anio = `año`)
+# Rename year column (a with tilde + o) to ASCII variant (anio)
+# to avoid UTF-8 encoding issues on deployment servers
+year_col_idx <- which(grepl("o$", names(datos)) & grepl("^a", names(datos)) &
+                      !grepl("edad", names(datos)))
+if (length(year_col_idx) > 0) {
+  names(datos)[year_col_idx[1]] <- "anio"
 }
 
 # Census section IDs are 10-digit codes (CPRO+CMUN+CDIS+CSEC).
@@ -216,18 +212,6 @@ indicadores_completos <- c(
 
 # INE province codes for shapefile filtering
 codigos_andalucia <- c("04", "11", "14", "18", "21", "23", "29", "41", "51", "52")
-
-# ── AI backend detection ──
-# Ollama runs locally (privacy-preserving, no data leaves the machine).
-# Falls back to cloud APIs only if explicitly configured via env vars.
-ollama_running <- tryCatch({
-  con <- url("http://localhost:11434/api/tags", open = "rb")
-  close(con)
-  TRUE
-}, error = function(e) FALSE)
-
-openai_api_ok <- Sys.getenv("OPENAI_API_KEY") != ""
-gemini_api_ok <- Sys.getenv("GEMINI_API_KEY") != ""
 
 # ── Bootstrap theme ──
 # Primary = dark blue (#1a5276) for UGR institutional brand consistency.
