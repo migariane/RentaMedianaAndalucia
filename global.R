@@ -1,3 +1,5 @@
+# -*- coding: utf-8 -*-
+
 ## =============================================================================
 ##  RENTASALUD — Global configuration and data loading
 ## =============================================================================
@@ -63,6 +65,11 @@ ai_packages_ok <- tryCatch({
 
 load("datos_rentapop_long.RData")
 
+# Rename 'año' to 'anio' to avoid UTF-8 encoding issues on deployment servers
+if ("año" %in% names(datos)) {
+  datos <- datos %>% rename(anio = `año`)
+}
+
 # Census section IDs are 10-digit codes (CPRO+CMUN+CDIS+CSEC).
 # Some IDs may have lost leading zeros during CSV export; we pad them.
 datos$id <- str_pad(as.character(datos$id), width = 10, side = "left", pad = "0")
@@ -73,7 +80,7 @@ datos$id <- str_pad(as.character(datos$id), width = 10, side = "left", pad = "0"
 # over time. Using global quintiles would misclassify sections in years
 # with different overall income levels.
 datos <- datos %>%
-  group_by(año) %>%
+  group_by(anio) %>%
   mutate(Renta_Quintil = ntile(Renta_Mediana_UC, 5)) %>%
   ungroup() %>%
   mutate(pob_extranjera = 100 - pob_esp)
@@ -311,7 +318,7 @@ generate_narrative <- function(df, prov, year, datos_all) {
   extranjera <- mean(100 - df$pob_esp, na.rm = TRUE)
   hogares_u <- mean(df$hogares_uni, na.rm = TRUE)
 
-  renta_and <- mean(datos_all$Renta_Mediana_UC[datos_all$año == year], na.rm = TRUE)
+  renta_and <- mean(datos_all$Renta_Mediana_UC[datos_all$anio == year], na.rm = TRUE)
 
   parts <- c()
 
@@ -337,7 +344,7 @@ generate_narrative <- function(df, prov, year, datos_all) {
     parts <- c(parts, paste0(round(hogares_u, 1), "% hogares unipersonales — posible vulnerabilidad social."))
 
   # Inequality: P90/P10 ratio within the selected area
-  df_q <- datos_all[datos_all$año == year, ]
+  df_q <- datos_all[datos_all$anio == year, ]
   if (prov != "Toda Andalucía") df_q <- df_q[df_q$Provincia == prov, ]
   q1 <- quantile(df_q$Renta_Mediana_UC, 0.1, na.rm = TRUE)
   q9 <- quantile(df_q$Renta_Mediana_UC, 0.9, na.rm = TRUE)

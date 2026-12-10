@@ -339,9 +339,9 @@ server <- function(input, output, session) {
   year_debounced <- reactive(input$year) %>% debounce(500)
 
   # Cache year-filtered data once (biggest dataset)
-  datos_por_año <- reactive({
+  datos_por_anio <- reactive({
     req(year_debounced())
-    datos %>% filter(año == year_debounced())
+    datos %>% filter(anio == year_debounced())
   })
 
   # Map loading with optimized filtering
@@ -362,12 +362,12 @@ server <- function(input, output, session) {
 
   mapa_final <- reactive({
     req(mapa_shp())
-    left_join(mapa_shp(), datos_por_año(), by = c("CUSEC" = "id"))
+    left_join(mapa_shp(), datos_por_anio(), by = c("CUSEC" = "id"))
   })
 
   datos_filtrados <- reactive({
     req(input$prov, year_debounced())
-    df <- datos_por_año()
+    df <- datos_por_anio()
     if (input$prov == "Toda Andalucía") df
     else df %>% filter(Provincia == input$prov)
   })
@@ -416,7 +416,7 @@ server <- function(input, output, session) {
 
     # Vectorized aggregation (faster than lapply loop)
     df %>%
-      group_by(año) %>%
+      group_by(anio) %>%
       summarise(
         Renta_Mediana_UC = mean(Renta_Mediana_UC, na.rm = TRUE),
         edad_media = mean(edad_media, na.rm = TRUE),
@@ -462,8 +462,8 @@ server <- function(input, output, session) {
 
     hover_text <- sapply(seq_len(nrow(df)), function(i) {
       v <- df[[input$ts_ind]][i]
-      if (is.na(v)) return(paste0(df$año[i], ": Sin datos"))
-      paste0(df$año[i], ": ", format_value(v, input$ts_ind))
+      if (is.na(v)) return(paste0(df$anio[i], ": Sin datos"))
+      paste0(df$anio[i], ": ", format_value(v, input$ts_ind))
     })
 
     # Formato del eje Y según el indicador
@@ -475,7 +475,7 @@ server <- function(input, output, session) {
     )
 
     plot_ly(df,
-      x = ~año, y = ~val,
+      x = ~anio, y = ~val,
       type = "scatter", mode = "lines+markers",
       line = list(color = "#1a5276", width = 3),
       marker = list(color = "#1a5276", size = 10,
@@ -503,7 +503,7 @@ server <- function(input, output, session) {
 
     if (length(val) == 0) return("Sin datos disponibles")
     if (length(val) < 2) {
-      return(paste0("Valor (", df$año[1], "): ", format_value(val[1], input$ts_ind)))
+      return(paste0("Valor (", df$anio[1], "): ", format_value(val[1], input$ts_ind)))
     }
 
     cambio <- val[length(val)] - val[1]
@@ -511,9 +511,9 @@ server <- function(input, output, session) {
 
     paste0(
       "Media: ", format_value(mean(val), input$ts_ind), "\n",
-      "Mín: ", format_value(min(val), input$ts_ind), " (", df$año[which.min(val)], ")\n",
-      "Máx: ", format_value(max(val), input$ts_ind), " (", df$año[which.max(val)], ")\n",
-      "Cambio ", df$año[1], "–", df$año[length(val)], ": ",
+      "Mín: ", format_value(min(val), input$ts_ind), " (", df$anio[which.min(val)], ")\n",
+      "Máx: ", format_value(max(val), input$ts_ind), " (", df$anio[which.max(val)], ")\n",
+      "Cambio ", df$anio[1], "–", df$anio[length(val)], ": ",
       ifelse(cambio >= 0, "+", ""), format_value(abs(cambio), input$ts_ind),
       " (", ifelse(cambio_pct >= 0, "+", ""), cambio_pct, "%)"
     )
@@ -597,7 +597,7 @@ server <- function(input, output, session) {
   # ── EV por provincia y sexo (barras agrupadas) ──
   output$ev_provincia_sexo_bars <- renderPlotly({
     df <- datos %>%
-      filter(año == 2022) %>%
+      filter(anio == 2022) %>%
       select(Provincia, EV_Hombres, EV_Mujeres) %>%
       distinct() %>%
       tidyr::pivot_longer(cols = c(EV_Hombres, EV_Mujeres),
