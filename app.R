@@ -83,13 +83,7 @@ ui <- page_navbar(
     )
   ),
 
-  # ── TAB 2: Asistente IA ──
-  nav_panel(
-    title = tags$span(bsicons::bs_icon("robot"), " Asistente IA"),
-    uiOutput("chat_panel")
-  ),
-
-  # ── TAB 3: Series Temporales ──
+  # ── TAB 2: Series Temporales ──
   nav_panel(
     title = tags$span(bsicons::bs_icon("graph-up"), " Series Temporales"),
     layout_sidebar(
@@ -822,60 +816,6 @@ server <- function(input, output, session) {
         )
     }
   })
-
-  # AI Chat (Ollama local o API en la nube)
-  if (ai_packages_ok && (ollama_running || openai_api_ok || gemini_api_ok)) {
-    tryCatch({
-      if (openai_api_ok) {
-        cliente <- chat_openai(model = "gpt-4o-mini")
-      } else if (gemini_api_ok) {
-        cliente <- chat_google_gemini(model = "gemini-1.5-flash")
-      } else {
-        cliente <- chat_ollama(model = "llama3.2")
-      }
-      qc <- QueryChat$new(
-        datos, "datos", client = cliente,
-        greeting = paste(
-          "¡Hola! Soy tu asistente de datos sobre desigualdades sociales en Andalucía.",
-          "Puedo analizar renta, demografía y población por sección censal (2015-2022).",
-          "¿Qué quieres explorar?"
-        )
-      )
-      output$chat_panel <- renderUI({
-        div(style = "max-width:900px; margin:1.5rem auto; padding:0 1rem;",
-          h3(bsicons::bs_icon("robot"), " Asistente IA",
-             style = "color:#1a5276; font-weight:800; margin-bottom:1rem;"),
-          p("Pregunta en lenguaje natural sobre los datos de renta, población y demografía.",
-            style = "color:#7f8c8d; margin-bottom:1.5rem;"),
-          qc$ui()
-        )
-      })
-      qc$server()
-    }, error = function(e) {
-      output$chat_panel <- renderUI({ chat_instructions_ui() })
-    })
-  } else {
-    output$chat_panel <- renderUI({ chat_instructions_ui() })
-  }
-}
-
-chat_instructions_ui <- function() {
-  div(class = "chat-instructions-card",
-    h3(bsicons::bs_icon("robot", size = "1.5em"), " Asistente IA no configurado"),
-    p("Para usar el asistente de IA necesitas configurar un modelo local (Ollama) o una API externa (para uso en la nube).",
-      style = "color:#5d6d7e; margin:1rem 0;"),
-    
-    h4("Opción 1: Uso Local (Ollama - Gratuito)"),
-    div(class = "setup-step", span(class = "step-number", "1"), span("Instala Ollama desde ", tags$a(href = "https://ollama.com", target = "_blank", "ollama.com"))),
-    div(class = "setup-step", span(class = "step-number", "2"), span("Descarga un modelo: ", tags$code("ollama pull llama3.2"))),
-    div(class = "setup-step", span(class = "step-number", "3"), span("Inicia Ollama y reinicia esta aplicación Shiny")),
-    
-    h4(style="margin-top: 1.5rem;", "Opción 2: Uso en la Nube (shinyapps.io)"),
-    div(class = "setup-step", span(class = "step-number", "1"), span("Configura una variable de entorno en el panel de shinyapps.io")),
-    div(class = "setup-step", span(class = "step-number", "2"), span("Usa ", tags$code("OPENAI_API_KEY"), " o ", tags$code("GEMINI_API_KEY"))),
-    p(tags$em("Asegúrate de NO escribir nunca estas claves directamente en el código fuente (app.R o global.R)."),
-      style = "margin-top:1.2rem; color:#7f8c8d; font-size:0.85rem;")
-  )
 }
 
 shinyApp(ui, server)
