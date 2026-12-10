@@ -4,7 +4,7 @@ source("global.R")
 ui <- page_navbar(
   title = tags$span(
     bsicons::bs_icon("people", size = "1.2em"),
-    " Desigualdades Sociales en Andalucía"
+    " Desigualdades Sociales en Andalucia"
   ),
   theme = app_theme,
   header = tags$head(tags$link(rel = "stylesheet", href = "custom.css")),
@@ -23,9 +23,9 @@ ui <- page_navbar(
         hr(),
         accordion(
           accordion_panel("Información", icon = bsicons::bs_icon("info-circle"),
-            p(strong("Datos:"), "Secciones censales de Andalucía, 2015-2022."),
+            p(strong("Datos:"), "Secciones censales de Andalucia, 2015-2022."),
             p(strong("Fuente Renta y Demografía:"), "INE, Atlas de Distribución de Renta de los Hogares."),
-            p(strong("Fuente Esperanza de Vida:"), "BDLPA, Base de Datos Longitudinal de Población de Andalucía (Estadísticas Longitudinales de Supervivencia y Longevidad, cohorte censal 2011, seguimiento hasta 2023). Instituto de Estadística y Cartografía de Andalucía (IECA) y Universidad de Granada."),
+            p(strong("Fuente Esperanza de Vida:"), "BDLPA, Base de Datos Longitudinal de Poblacion de Andalucia (Estadísticas Longitudinales de Supervivencia y Longevidad, cohorte censal 2011, seguimiento hasta 2023). Instituto de Estadística y Cartografia de Andalucia (IECA) y Universidad de Granada."),
             p(strong("Cartografía:"), "Shapefiles por año (INE)."),
             hr(),
             p(strong("Autores:"), "Gustavo Rivas Gervilla, Paloma Massó Guijarro, Maja Nikšić, Mario Rivera Izquierdo, Miguel Ángel Montero Alonso, Juan Manuel Melchor Rodríguez y Miguel Ángel Luque-Fernández.", tags$a(href="https://migariane.github.io", target="_blank", "migariane.github.io")),
@@ -275,7 +275,7 @@ ui <- page_navbar(
         p("Instituto Nacional de Estadística (INE)."),
         p(tags$a(href = "https://www.ine.es/dyngs/INEbase/es/operacion.htm?c=Estadistica_C&cid=1254736177088&menu=ultiDatos&idp=1254735976608",
                  target = "_blank", "Atlas de Distribución de Renta de los Hogares (ADRH)")),
-        p("BDLPA, Base de Datos Longitudinal de Población de Andalucía (Estadísticas Longitudinales de Supervivencia y Longevidad en Andalucía, cohorte censal 2011, seguimiento hasta 2023). Instituto de Estadística y Cartografía de Andalucía (IECA) y Universidad de Granada.")
+        p("BDLPA, Base de Datos Longitudinal de Poblacion de Andalucia (Estadísticas Longitudinales de Supervivencia y Longevidad en Andalucía, cohorte censal 2011, seguimiento hasta 2023). Instituto de Estadística y Cartografia de Andalucia (IECA) y Universidad de Granada.")
       ),
 
       h2("Cómo citar"),
@@ -346,7 +346,7 @@ server <- function(input, output, session) {
 
     tryCatch({
       m <- readRDS(archivo)
-      if (input$prov == "Toda Andalucía") m
+      if (input$prov == "Toda Andalucia") m
       else {
         cod <- provincia_codes %>% filter(Provincia == input$prov) %>% pull(codigo)
         m %>% filter(CPRO == cod)
@@ -362,7 +362,7 @@ server <- function(input, output, session) {
   datos_filtrados <- reactive({
     req(input$prov, year_debounced())
     df <- datos_por_anio()
-    if (input$prov == "Toda Andalucía") df
+    if (input$prov == "Toda Andalucia") df
     else df %>% filter(Provincia == input$prov)
   })
 
@@ -406,7 +406,7 @@ server <- function(input, output, session) {
   # ── Series Temporales: datos agregados por provincia ──
   ts_data <- reactive({
     req(input$ts_prov)
-    df <- if (input$ts_prov == "Toda Andalucía") datos else datos %>% filter(Provincia == input$ts_prov)
+    df <- if (input$ts_prov == "Toda Andalucia") datos else datos %>% filter(Provincia == input$ts_prov)
 
     # Vectorized aggregation (faster than lapply loop)
     df %>%
