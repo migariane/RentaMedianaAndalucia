@@ -789,7 +789,7 @@ server <- function(input, output, session) {
   output$map <- renderLeaflet({
     if (is.null(mapa_final()) || nrow(mapa_final()) == 0) {
       leaflet() %>%
-        addProviderTiles(providers$CartoDB.Positron) %>%
+        addTiles() %>%
         addControl(
           html = "<div style='background:white;padding:20px;border-radius:8px;text-align:center;'>
                    <strong style='color:#c0392b;'>Mapa no disponible</strong><br/>
@@ -810,9 +810,7 @@ server <- function(input, output, session) {
       etiquetas <- build_tooltip(res, val, ind_name, input$ind)
 
       leaflet(res) %>%
-        addProviderTiles(providers$CartoDB.PositronNoLabels) %>%
-        addProviderTiles(providers$CartoDB.PositronOnlyLabels,
-                         options = providerTileOptions(zIndex = 1000)) %>%
+        addTiles() %>%
         addPolygons(
           fillColor = ~pal(val), color = "#ffffff", weight = 0.5,
           fillOpacity = 0.85, opacity = 1, label = etiquetas,
