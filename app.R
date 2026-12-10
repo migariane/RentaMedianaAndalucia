@@ -342,10 +342,26 @@ server <- function(input, output, session) {
   mapa_shp <- reactive({
     req(input$prov, year_debounced())
     archivo <- paste0("SHP_opt/seccionado_", year_debounced(), ".rds")
-    if (!file.exists(archivo)) return(NULL)
+
+    # Try multiple paths: current dir, app dir, and deployed dir
+    paths_to_try <- c(
+      archivo,
+      paste0("app/RENTA/", archivo),
+      paste0("/srv/shiny-server/RENTA/", archivo)
+    )
+
+    file_path <- NULL
+    for (p in paths_to_try) {
+      if (file.exists(p)) {
+        file_path <- p
+        break
+      }
+    }
+
+    if (is.null(file_path)) return(NULL)
 
     tryCatch({
-      m <- readRDS(archivo)
+      m <- readRDS(file_path)
       if (input$prov == "Toda Andalucia") m
       else {
         cod <- provincia_codes %>% filter(Provincia == input$prov) %>% pull(codigo)
