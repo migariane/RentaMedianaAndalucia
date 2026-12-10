@@ -190,13 +190,14 @@ colores_causas <- c(
 provincias_disponibles <- c("Toda Andalucia", sort(unique(datos$Provincia)))
 
 # Pre-compute province codes (avoid lookup in reactive)
+# Remove NA values from province list to avoid comparison errors
 provincia_codes <- tibble(
-  Provincia = unique(c(unique(datos$Provincia), "Toda Andalucia")),
+  Provincia = c(unique(na.omit(datos$Provincia)), "Toda Andalucia"),
   codigo = ""
 )
 for (i in seq_len(nrow(provincia_codes))) {
   prov <- provincia_codes$Provincia[i]
-  if (prov != "Toda Andalucia") {
+  if (!is.na(prov) && prov != "Toda Andalucia") {
     provincia_codes$codigo[i] <- substr(datos$id[datos$Provincia == prov][1], 1, 2)
   }
 }
